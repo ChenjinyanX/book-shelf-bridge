@@ -4,7 +4,7 @@
 
 ## 1. 下载工具
 
-在 GitHub 页面点 **Code → Download ZIP**，解压。想自行修改，可以用 **Fork** 创建自己的副本。请将解压目录里的两个 `.command` 文件留在一起。
+在 GitHub 页面点 **Code → Download ZIP**，解压。想自行修改，可以用 **Fork** 创建自己的副本。请将解压目录里的三个 `.command` 文件留在一起。
 
 需要 macOS、Python 3 和 [zlib CLI](https://github.com/heartleo/zlib)。在终端检查 `python3 --version` 和 `zlib version`。如果已安装 Homebrew，且还没有 zlib，可以运行：
 
@@ -14,11 +14,9 @@ brew install heartleo/tap/zlib-cli
 
 ## 2. 登录电子书服务
 
-在终端运行 `zlib doctor`，选择一个检测通过的地址。把下面命令里的示例地址替换为刚找到的地址，再在终端按提示登录。
+双击「找书助手.command」打开网页，点 **Z-Library 登录 / 换号**。终端会自动检测可用域名。如果有多个地址，选择一个编号。接着按终端提示输入自己的账号和密码。提示登录成功后，回到网页搜索即可。
 
-```sh
-zlib login --domain https://example.com
-```
+换账号、登录过期或连不上时，再点一次同一个按钮。未检测到可用地址时，检查网络后重试。账户信息只交给本机的 zlib CLI。
 
 ## 3. 设置云盘同步
 
@@ -34,7 +32,7 @@ zlib login --domain https://example.com
 zsh ./找书助手.command
 ```
 
-如果扫码启动器没有执行权限，可以在解压目录运行 `chmod +x ./微信读书扫码登录.command`。
+如果启动器没有执行权限，可以在解压目录运行 `chmod +x ./*.command`。
 
 网页打开后，点 **微信读书扫码登录**。工具会打开一个终端窗口运行 `zlib weread login`，用微信扫描窗口里的二维码并确认。登录由 zlib 保存在本机。也可以直接在终端执行同一命令。使用找书助手时请保留启动它的终端窗口。
 
@@ -51,7 +49,7 @@ zsh ./找书助手.command
 
 ## 排查
 
-- 搜不到书时，先用 `zlib doctor` 检查连接，或换用书名加作者、ISBN 查询。
+- 搜不到书时，先点 **Z-Library 登录 / 换号** 重新检测域名，或换用书名加作者、ISBN 查询。
 - 微信读书登录过期时，重新点扫码登录。已经保存的 EPUB 或 PDF 也可以用 `zlib weread import` 单独导入。
 - 文件本地已保存但云端没出现时，检查所选目录是否启用了同步、云盘是否在线以及空间是否充足。
 - Windows 和 Linux 暂未适配。豆瓣入口会打开豆瓣页面，书目搜索来自 zlib。

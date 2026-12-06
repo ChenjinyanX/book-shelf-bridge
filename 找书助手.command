@@ -37,6 +37,7 @@ article p{margin:10px 0;color:#555;font-size:13px}article button{padding:8px 10p
 <form id="search"><div class="controls"><input id="query" placeholder="输入书名、作者、译者或 ISBN" required aria-label="书名、作者、译者或 ISBN">
 <button>搜索电子书</button><a id="douban" target="_blank" rel="noopener" href="https://book.douban.com/">去豆瓣查书</a></div></form>
 <label>云盘同步位置 <select id="folder">__FOLDERS__</select></label>
+<button id="zlib-login" type="button">Z-Library 登录 / 换号</button>
 <button id="pick" type="button">选择同步文件夹</button> <button id="login" type="button">微信读书扫码登录</button>
 <p id="status" role="status"></p><section id="results" aria-label="搜索结果"></section></main>
 <script>
@@ -61,6 +62,15 @@ document.querySelector('#pick').onclick = async event => {
     folder.value = selected.index;
     downloads().forEach(item => item.disabled = item.textContent === '已处理');
     status.textContent = '已选择同步文件夹。';
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+};
+document.querySelector('#zlib-login').onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await call('zlib-login', {});
+    status.textContent = '请在新打开的终端完成登录。成功后回到这里重新搜索。';
   } catch (error) { status.textContent = error.message; }
   finally { button.disabled = false; }
 };
@@ -150,8 +160,12 @@ def search(data):
     query = data['query'].strip()
     if not query or query.startswith('-') or len(query) > 200:
         raise ValueError('请输入有效的书名、作者或 ISBN。')
-    payload = parse(run(['search', query, '--json', '--count', '10',
-                         '--ext', 'epub', '--ext', 'pdf']))
+    result = run(['search', query, '--json', '--count', '10',
+                  '--ext', 'epub', '--ext', 'pdf'])
+    if result.returncode in (3, 4):
+        reason = '需要登录或更换账号。' if result.returncode == 3 else '连接失败，请重新检测可用域名。'
+        raise ValueError(reason + '请点「Z-Library 登录 / 换号」后重试。')
+    payload = parse(result)
     results = []
     for book in payload.get('books', []):
         book_id = book.get('id', '')
@@ -188,10 +202,18 @@ def select_folder(_data):
         dropboxes.append(path)
     return {'index': dropboxes.index(path), 'path': str(path / '电子书')}
 
-def open_login(_data):
-    subprocess.run(['open', '-a', 'Terminal', str(project / '微信读书扫码登录.command')],
-                   capture_output=True, check=True)
+def open_terminal(script):
+    launcher = project / script
+    if not launcher.is_file() or not os.access(launcher, os.X_OK):
+        raise ValueError(f'找不到可执行的 {script}。请把解压出的启动文件放在同一个目录。')
+    subprocess.run(['open', '-a', 'Terminal', str(launcher)], capture_output=True, check=True)
     return {'opened': True}
+
+def open_weread_login(_data):
+    return open_terminal('微信读书扫码登录.command')
+
+def open_zlib_login(_data):
+    return open_terminal('Z-Library 登录.command')
 
 def deliver(data):
     book_id = data['id']
@@ -260,7 +282,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         routes = {
             '/' + key + '/search': search, '/' + key + '/download': deliver,
-            '/' + key + '/folder': select_folder, '/' + key + '/login': open_login,
+            '/' + key + '/folder': select_folder, '/' + key + '/login': open_weread_login,
+            '/' + key + '/zlib-login': open_zlib_login,
         }
         if self.path not in routes or self.headers.get('Origin') != origin:
             self.send_error(403)
