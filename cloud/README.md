@@ -2,17 +2,16 @@
 
 四个 Docker Compose 服务分别负责网页、Z-Library 搜索和下载、微信读书导入、Dropbox 上传。网页仅绑定服务器的 `127.0.0.1:8080`，其他服务只在 Docker 网络内提供接口。请仅下载和传输你有权使用的电子书。
 
-## 1. 更新并启动网页
+## 1. 更新并启动四个容器
 
 在已安装 Docker 和 Docker Compose 的 Ubuntu 服务器上，进入仓库的 `cloud` 目录，逐行运行：
 
 ```sh
 git pull --ff-only
-sh start-web.sh
-curl -fsS http://127.0.0.1:8080/health
+sh deploy.sh
 ```
 
-预期输出 `ok`。脚本从 Ubuntu 和 zlib 官方发布地址下载并校验文件，使用 Ubuntu 软件源安装运行依赖，不访问 Docker Hub。
+构建失败时最多重试两次。四个服务都显示 `OK` 且最后输出 `ok` 表示服务已启动，账号授权仍需单独完成。脚本从 Ubuntu 和 zlib 官方发布地址下载并校验文件，使用 Ubuntu 软件源安装运行依赖，不访问 Docker Hub。
 
 ## 2. 逐个启动与授权
 
