@@ -125,9 +125,10 @@ article p{margin:10px 0;color:#555;font-size:13px}article button{padding:8px 10p
 <main><h1>找书助手</h1>
 <form id="search"><div class="controls"><input id="query" placeholder="输入书名、作者、译者或 ISBN" required aria-label="书名、作者、译者或 ISBN">
 <button>搜索电子书</button><a id="douban" target="_blank" rel="noopener" href="https://book.douban.com/">去豆瓣查书</a></div></form>
-<label>云盘同步位置 <select id="folder">__FOLDERS__</select></label>
+<label>云盘同步位置 <select id="folder" aria-describedby="folder-help">__FOLDERS__</select></label>
 <button id="zlib-login" type="button">Z-Library 登录 / 换号</button>
 <button id="pick" type="button">选择同步文件夹</button> <button id="login" type="button">微信读书扫码登录</button>
+<p id="folder-help">第一次点「下载并推送」时，助手会在所选同步目录里自动新建「电子书」文件夹。已有该文件夹时会直接使用。</p>
 <p id="status" role="status"></p><section id="results" aria-label="搜索结果"></section></main>
 <script>
 const form = document.querySelector('#search'), query = document.querySelector('#query');

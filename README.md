@@ -22,7 +22,7 @@ brew install heartleo/tap/zlib-cli
 
 从云盘官网下载 Mac 客户端，在它的官方界面登录，并设置本地同步文件夹。可以使用 [Dropbox](https://www.dropbox.com/desktop)、[坚果云](https://www.jianguoyun.com/s/downloads)、[OneDrive](https://www.microsoft.com/microsoft-365/onedrive/download) 或 [Google Drive](https://www.google.com/drive/download/)。iCloud Drive 可在 macOS 系统设置中启用。其他云盘只要能把本地文件夹中的文件同步到云端，也可以用同一个流程。
 
-在工具里点 **选择同步文件夹**，选择已启用同步的目录。工具会在里面建立「电子书」子目录。能否上传以及何时完成由云盘客户端决定，可以在客户端查看同步状态。仅有网页版、没有本地文件同步能力的服务暂不支持。Dropbox 常见目录会自动出现在选择框里，其他目录可以手动选择。
+在工具里点 **选择同步文件夹**，选择已启用同步的目录。第一次点 **下载并推送** 时，助手会在所选同步目录里自动新建「电子书」文件夹。已有该文件夹时会直接使用。能否上传以及何时完成由云盘客户端决定，可以在客户端查看同步状态。仅有网页版、没有本地文件同步能力的服务暂不支持。Dropbox 常见目录会自动出现在选择框里，其他目录可以手动选择。
 
 ## 4. 启动工具并扫码
 
