@@ -22,6 +22,13 @@ p{line-height:1.5}
 </form>
 <p id="status" role="status" style="white-space:pre-wrap"></p>
 </section>
+<details id="signin" style="margin:18px 0;line-height:1.8">
+<summary style="cursor:pointer">云端 Z-Library 登录帮助</summary>
+<p>在云服务器终端进入仓库的 cloud 目录，运行以下命令检测可用地址。</p>
+<code>docker compose exec zlibrary zlib doctor</code>
+<p>将下方示例地址替换为你信任且检测通过的地址，在终端登录。密码输入时不会显示。</p>
+<code style="overflow-wrap:anywhere">docker compose exec zlibrary zlib login --domain https://your-domain.example</code>
+</details>
 <div id="results" aria-label="搜索结果"></div>
 </main>
 <script>
@@ -36,7 +43,13 @@ async function request(action, payload) {
     method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
+  if (!response.ok) {
+    if (/not logged in|zlib login/i.test(result.error) && ['search','download'].includes(action)) {
+      document.querySelector('#signin').open = true;
+      throw new Error('云端尚未登录 Z-Library。请按下方提示登录后重新搜索。');
+    }
+    throw new Error(result.error);
+  }
   return result;
 }
 document.querySelector('#book-search').onsubmit = async event => {
