@@ -9,6 +9,7 @@ import html, json, os, re, secrets, shutil, subprocess, sys, tempfile, webbrowse
 key = secrets.token_urlsafe(24)
 home = Path.home()
 project = Path(sys.argv[1])
+recheck_marker = home / 'Library/Application Support/Book Shelf Bridge/domain-recheck'
 dropboxes = sorted((home / 'Library/CloudStorage').glob('Dropbox*'))
 dropboxes += [home / 'Dropbox'] if (home / 'Dropbox').is_dir() else []
 books = {}
@@ -162,9 +163,11 @@ def search(data):
         raise ValueError('请输入有效的书名、作者或 ISBN。')
     result = run(['search', query, '--json', '--count', '10',
                   '--ext', 'epub', '--ext', 'pdf'])
-    if result.returncode in (3, 4):
-        reason = '需要登录或更换账号。' if result.returncode == 3 else '连接失败，请重新检测可用域名。'
-        raise ValueError(reason + '请点「Z-Library 登录 / 换号」后重试。')
+    if result.returncode == 3:
+        raise ValueError('请点「Z-Library 登录 / 换号」后重新搜索。')
+    if result.returncode == 4:
+        detail = result.stderr.strip()
+        raise ValueError('无法连接当前 Z-Library 地址。' + (f'\n{detail}' if detail else ''))
     payload = parse(result)
     results = []
     for book in payload.get('books', []):
@@ -226,7 +229,18 @@ def deliver(data):
     destination = root / '电子书'
     destination.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='book-delivery-') as staging:
-        result = parse(run(['download', book_id, '--dir', staging, '--json'], timeout=180))
+        download = run(['download', book_id, '--dir', staging, '--json'], timeout=180)
+        if download.returncode == 3:
+            raise ValueError('请点「Z-Library 登录 / 换号」，登录后再重试下载。')
+        if download.returncode == 4:
+            try:
+                recheck_marker.parent.mkdir(parents=True, exist_ok=True)
+                recheck_marker.touch()
+                open_zlib_login({})
+            except (ValueError, OSError, subprocess.SubprocessError) as error:
+                raise ValueError(f'下载连接失败，无法启动自动检测：{error}') from error
+            raise ValueError('下载连接失败，已打开终端重新检测域名。请按终端提示操作，再手动重试。')
+        result = parse(download)
         source = Path(result['path']).resolve()
         if source.parent != Path(staging).resolve() or not source.is_file():
             raise ValueError('下载返回的文件位置无效。')
