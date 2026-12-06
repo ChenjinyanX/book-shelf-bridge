@@ -15,12 +15,86 @@ p{line-height:1.5}
 <main>
 <h1>找书助手</h1>
 <section>
-<form action="https://search.douban.com/book/subject_search">
+<form id="book-search">
 <label for="query">书名、作者或 ISBN</label>
 <input id="query" name="search_text" required>
-<button>去豆瓣查书</button>
+<button>搜索 Z-Library</button> <a id="douban" target="_blank" rel="noopener" href="https://book.douban.com/">去豆瓣查书</a>
 </form>
-<p>网页容器已启动。电子书搜索、微信读书和 Dropbox 服务接入后才能使用。</p>
+<p id="status" role="status" style="white-space:pre-wrap"></p>
 </section>
+<div id="results" aria-label="搜索结果"></div>
 </main>
+<script>
+const query = document.querySelector('#query');
+const status = document.querySelector('#status');
+const results = document.querySelector('#results');
+query.oninput = () => {
+  document.querySelector('#douban').href = 'https://search.douban.com/book/subject_search?search_text=' + encodeURIComponent(query.value);
+};
+async function request(action, payload) {
+  const response = await fetch('/' + action, {
+    method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+document.querySelector('#book-search').onsubmit = async event => {
+  event.preventDefault();
+  const submit = event.currentTarget.querySelector('button');
+  submit.disabled = true;
+  status.textContent = '正在搜索…';
+  results.replaceChildren();
+  try {
+    const books = await request('search', {query:query.value.trim()});
+    status.textContent = books.length ? '' : '没有找到匹配的电子书。';
+    for (const book of books) {
+      const card = document.createElement('section');
+      const title = document.createElement('h2');
+      title.textContent = book.name || book.title || '未知书名';
+      if (typeof book.cover === 'string' && book.cover.startsWith('https://')) {
+        const cover = document.createElement('img');
+        cover.src = book.cover;
+        cover.alt = title.textContent + '封面';
+        cover.width = 76;
+        cover.referrerPolicy = 'no-referrer';
+        cover.loading = 'lazy';
+        cover.onerror = () => cover.remove();
+        card.append(cover);
+      }
+      const meta = document.createElement('p');
+      meta.textContent = [book.authors, book.translators, book.isbn, book.year, book.extension].filter(Boolean).join(' · ');
+      const button = document.createElement('button');
+      const progress = document.createElement('p');
+      progress.setAttribute('role', 'status');
+      button.textContent = '下载并推送';
+      const pending = new Map([['weread','微信读书'],['dropbox','Dropbox']]);
+      let job;
+      button.onclick = async () => {
+        button.disabled = true;
+        progress.textContent = job ? '正在重试…' : '正在下载…';
+        try {
+          if (!job) job = (await request('download', {id:book.id})).job;
+          progress.textContent = '下载完成，正在导入和上传…';
+          const messages = await Promise.all([...pending].map(async ([service, label]) => {
+            try {
+              const result = await request(service, {job});
+              pending.delete(service);
+              return result.message;
+            } catch (error) {
+              return label + '：' + error.message;
+            }
+          }));
+          progress.textContent = messages.join('\n');
+          button.textContent = pending.size ? '重试未完成的推送' : '已完成';
+        } catch (error) { progress.textContent = error.message; }
+        finally { button.disabled = !pending.size; }
+      };
+      card.append(title, meta, button, progress);
+      results.append(card);
+    }
+  } catch (error) { status.textContent = error.message; }
+  finally { submit.disabled = false; }
+};
+</script>
 </html>

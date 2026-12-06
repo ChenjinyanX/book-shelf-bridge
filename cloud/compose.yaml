@@ -1,7 +1,43 @@
 services:
   web:
-    image: book-shelf-bridge-web:local
+    image: book-shelf-bridge-runtime:local
     pull_policy: never
     restart: unless-stopped
+    environment:
+      SERVICE_ROLE: web
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8080:8000"
+  zlibrary:
+    image: book-shelf-bridge-runtime:local
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      SERVICE_ROLE: zlibrary
+      HOME: /config
+    volumes:
+      - zlibrary-config:/config
+      - books:/books
+  weread:
+    image: book-shelf-bridge-runtime:local
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      SERVICE_ROLE: weread
+      HOME: /config
+    volumes:
+      - weread-config:/config
+      - books:/books:ro
+  dropbox:
+    image: book-shelf-bridge-runtime:local
+    pull_policy: never
+    restart: unless-stopped
+    environment:
+      SERVICE_ROLE: dropbox
+    volumes:
+      - dropbox-config:/config
+      - books:/books:ro
+volumes:
+  zlibrary-config:
+  weread-config:
+  dropbox-config:
+  books:
