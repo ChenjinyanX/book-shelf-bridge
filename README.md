@@ -59,3 +59,7 @@ zsh ./找书助手.command
 ## 许可
 
 本项目采用 [MIT 许可](LICENSE)。
+
+## 云端部署
+
+[Linux 网页容器启动说明](cloud/README.md)。

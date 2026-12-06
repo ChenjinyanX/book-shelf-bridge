@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>找书助手</title>
+<style>
+body{margin:0;background:#f3efe6;color:#292d26;font:16px system-ui,sans-serif}
+main{max-width:660px;margin:10vh auto;padding:24px}
+h1{font:clamp(38px,7vw,62px) Georgia,"Songti SC",serif;margin:0 0 24px}
+section{background:#fffdf8;border:1px solid #ded8cb;border-radius:18px;padding:24px}
+label{display:block;margin-bottom:8px}input,button{font:inherit;padding:10px;border-radius:8px}
+input{border:1px solid #a39f91;max-width:100%}button{border:0;background:#24493b;color:white;cursor:pointer}
+p{line-height:1.5}
+</style>
+<main>
+<h1>找书助手</h1>
+<section>
+<form action="https://search.douban.com/book/subject_search">
+<label for="query">书名、作者或 ISBN</label>
+<input id="query" name="search_text" required>
+<button>去豆瓣查书</button>
+</form>
+<p>网页容器已启动。电子书搜索、微信读书和 Dropbox 服务接入后才能使用。</p>
+</section>
+</main>
+</html>
