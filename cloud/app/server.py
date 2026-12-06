@@ -26,6 +26,21 @@ def command(args, timeout=180):
     return result.stdout
 
 
+def login(data):
+    email, password = data.get('email'), data.get('password')
+    if not isinstance(email, str) or '@' not in email or not isinstance(password, str) or not password:
+        raise ValueError('请填写邮箱和密码')
+    try:
+        result = subprocess.run(['zlib', 'login', '--domain', 'https://zlib.bz',
+                                 '--email', email, '--password', password],
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        raise ValueError('登录服务暂时无法连接') from None
+    if result.returncode:
+        raise ValueError('登录失败，请检查账号或服务连接')
+    return {'message': '云端登录成功'}
+
+
 def search(data):
     query = data.get('query')
     if not isinstance(query, str) or not 1 <= len(query) <= 200 or query.startswith('-'):
@@ -97,11 +112,12 @@ def relay(service, action, data):
 
 
 WEB_ROUTES = {
+    '/login': ('zlibrary', 'login'),
     '/search': ('zlibrary', 'search'), '/download': ('zlibrary', 'download'),
     '/weread': ('weread', 'deliver'), '/dropbox': ('dropbox', 'deliver'),
 }
 WORKER_ROUTES = {
-    'zlibrary': {'/search': search, '/download': download},
+    'zlibrary': {'/login': login, '/search': search, '/download': download},
     'weread': {'/deliver': weread},
     'dropbox': {'/deliver': dropbox},
 }
@@ -128,10 +144,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if ROLE == 'web':
             host = self.headers.get('Host', '')
-            if not re.fullmatch(r'(127\.0\.0\.1|localhost)(:[0-9]+)?', host):
-                self.send_error(403)
-                return
-            if self.headers.get('Origin') != 'http://' + host:
+            local = re.fullmatch(r'(127[.]0[.]0[.]1|localhost)(:[0-9]+)?', host)
+            mobile = (host == os.getenv('MOBILE_HOST') and host.endswith('.ts.net')
+                      and bool(os.getenv('MOBILE_USER'))
+                      and self.headers.get('Tailscale-User-Login') == os.getenv('MOBILE_USER'))
+            if not (local or mobile) or self.headers.get('Origin') != ('https://' if mobile else 'http://') + host:
                 self.send_error(403)
                 return
             if self.path not in WEB_ROUTES:

@@ -11,6 +11,11 @@ section{background:#fffdf8;border:1px solid #ded8cb;border-radius:18px;padding:2
 label{display:block;margin-bottom:8px}input,button{font:inherit;padding:10px;border-radius:8px}
 input{border:1px solid #a39f91;max-width:100%}button{border:0;background:#24493b;color:white;cursor:pointer}
 p{line-height:1.5}
+*{box-sizing:border-box}main{margin:4vh auto}summary{color:#24493b;cursor:pointer}
+input,button{min-height:46px}input{width:100%;margin:6px 0 12px}
+section{margin-bottom:14px;overflow-wrap:anywhere}a{margin-left:14px;color:#24493b}
+#results img{float:left;margin:0 16px 12px 0}h2{font-size:20px;margin:0}
+@media(max-width:480px){main{padding:14px}section{padding:16px}h1{font-size:30px}button{font-size:15px}}
 </style>
 <main>
 <h1>找书助手</h1>
@@ -23,11 +28,14 @@ p{line-height:1.5}
 <p id="status" role="status" style="white-space:pre-wrap"></p>
 </section>
 <details id="signin" style="margin:18px 0;line-height:1.8">
-<summary style="cursor:pointer">云端 Z-Library 登录帮助</summary>
-<p>在云服务器终端进入仓库的 cloud 目录，运行以下命令检测可用地址。</p>
-<code>docker compose exec zlibrary zlib doctor</code>
-<p>将下方示例地址替换为你信任且检测通过的地址，在终端登录。密码输入时不会显示。</p>
-<code style="overflow-wrap:anywhere">docker compose exec zlibrary zlib login --domain https://your-domain.example</code>
+<summary>登录云端 Z-Library</summary>
+<form id="login">
+<p>仅当你信任 zlib.bz 时登录。账号由你的云服务器提交给该站点。</p>
+<label>邮箱<input type="email" autocomplete="username" required></label>
+<label>密码<input type="password" autocomplete="current-password" required></label>
+<button>登录并继续</button>
+<span role="status" id="feedback"></span>
+</form>
 </details>
 <div id="results" aria-label="搜索结果"></div>
 </main>
@@ -108,6 +116,21 @@ document.querySelector('#book-search').onsubmit = async event => {
     }
   } catch (error) { status.textContent = error.message; }
   finally { submit.disabled = false; }
+};
+document.querySelector('#login').onsubmit = async e => {
+  e.preventDefault();
+  const [email,password,button] = e.currentTarget.elements;
+  const note = document.querySelector('#feedback');
+  button.disabled = true;
+  note.textContent = '正在登录…';
+  try {
+    await request('login',{email:email.value.trim(),password:password.value});
+    note.textContent = '登录成功';
+    document.querySelector('#signin').open = false;
+    if(query.value.trim()) document.querySelector('#book-search').requestSubmit();
+    else status.textContent = '已登录，可以搜索了';
+  } catch(err){note.textContent = err.message}
+  finally {password.value=''; button.disabled=false}
 };
 </script>
 </html>

@@ -5,6 +5,8 @@ services:
     restart: unless-stopped
     environment:
       SERVICE_ROLE: web
+      MOBILE_HOST: ${MOBILE_HOST:-}
+      MOBILE_USER: ${MOBILE_USER:-}
     ports:
       - "127.0.0.1:8080:8000"
   zlibrary:
