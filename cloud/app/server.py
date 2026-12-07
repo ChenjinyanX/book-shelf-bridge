@@ -1,4 +1,6 @@
 import json
+import shutil
+from urllib.parse import quote
 import os
 import re
 import secrets
@@ -20,6 +22,8 @@ def command(args, timeout=180):
     result = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
     if result.returncode:
         detail = result.stderr.strip()
+        if 'not logged in to WeRead' in detail:
+            raise ValueError('微信读书尚未扫码授权。可先保存文件，再用微信读书打开。')
         if args[:2] == ['zlib', 'download'] and result.returncode == 4:
             detail += '\n下载连接失败。请在服务器运行 zlib 容器的 doctor 命令重新检测地址。'
         raise ValueError(detail[-1200:] or '命令执行失败')
@@ -94,9 +98,19 @@ def weread(data):
 
 def dropbox(data):
     path = book_file(data)
-    remote = f'dropbox:电子书/{path.parent.name[:8]}/{path.name}'
-    command(['rclone', '--config', '/config/rclone.conf', 'copyto', str(path), remote])
-    return {'message': f'已上传到 {remote}'}
+    provider = data.get('provider')
+    names = {'dropbox':'Dropbox','onedrive':'OneDrive','jianguoyun':'坚果云','webdav':'WebDAV','gdrive':'Google Drive','baidu':'百度网盘'}
+    if not isinstance(provider,str) or provider not in names:
+        raise ValueError('请先选择网盘')
+    args = ['rclone','--config','/config/rclone.conf']
+    if provider + ':' not in command(args + ['listremotes']).splitlines():
+        raise ValueError(names[provider] + ' 尚未连接。可先保存到手机，再用系统分享导入。')
+    remote = f'{provider}:电子书/{path.parent.name[:8]}/{path.name}'
+    try:
+        command(args + ['copyto',str(path),remote])
+    except (ValueError, subprocess.TimeoutExpired):
+        raise ValueError('上传未确认，请检查网盘授权和剩余空间') from None
+    return {'message': f'已上传到 {names[provider]} 的电子书文件夹'}
 
 
 def relay(service, action, data):
@@ -151,7 +165,7 @@ class Handler(BaseHTTPRequestHandler):
             if not (local or mobile) or self.headers.get('Origin') != ('https://' if mobile else 'http://') + host:
                 self.send_error(403)
                 return
-            if self.path not in WEB_ROUTES:
+            if self.path != '/file' and self.path not in WEB_ROUTES:
                 self.send_error(404)
                 return
         elif self.path not in WORKER_ROUTES[ROLE]:
@@ -166,6 +180,17 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(data, dict):
                 raise ValueError('请求格式无效')
             if ROLE == 'web':
+                if self.path == '/file':
+                    path = book_file(data)
+                    with path.open('rb') as stream:
+                        self.send_response(200)
+                        self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote(path.name))
+                        self.send_header('Content-Type','application/octet-stream')
+                        self.send_header('Cache-Control','no-store')
+                        self.send_header('Content-Length',str(os.fstat(stream.fileno()).st_size))
+                        self.end_headers()
+                        shutil.copyfileobj(stream,self.wfile)
+                    return
                 service, action = WEB_ROUTES[self.path]
                 result = relay(service, action, data)
             else:

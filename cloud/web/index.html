@@ -20,6 +20,11 @@ section{margin-bottom:14px;overflow-wrap:anywhere}a{margin-left:14px;color:#2449
 <main>
 <h1>找书助手</h1>
 <section>
+<label for="drive">保存位置</label>
+<select id="drive" style="width:100%;font-size:16px;padding:12px;margin-bottom:12px">
+<option value="">仅保存到本设备</option><option value="baidu">百度网盘（需配置网关）</option><option value="jianguoyun">坚果云</option><option value="onedrive">OneDrive</option><option value="dropbox">Dropbox</option><option value="gdrive">Google Drive</option><option value="webdav">其他 WebDAV 网盘</option></select>
+<label><input type="checkbox" id="wr" style="width:auto;min-height:0"> 同时导入微信读书</label>
+<p style="font-size:14px">网盘需先在服务器授权。未连接时，可保存到手机后通过系统分享导入。</p>
 <form id="book-search">
 <label for="query">书名、作者或 ISBN</label>
 <input id="query" name="search_text" required>
@@ -88,30 +93,46 @@ document.querySelector('#book-search').onsubmit = async event => {
       const button = document.createElement('button');
       const progress = document.createElement('p');
       progress.setAttribute('role', 'status');
-      button.textContent = '下载并推送';
-      const pending = new Map([['weread','微信读书'],['dropbox','Dropbox']]);
-      let job;
-      button.onclick = async () => {
-        button.disabled = true;
-        progress.textContent = job ? '正在重试…' : '正在下载…';
+      button.textContent = '下载并保存';
+      let file;
+      const done = new Set();
+      const save = document.createElement('button');
+      save.hidden = true;
+      save.textContent = '保存到本设备';
+      save.onclick = async () => {
         try {
-          if (!job) job = (await request('download', {id:book.id})).job;
-          progress.textContent = '下载完成，正在导入和上传…';
-          const messages = await Promise.all([...pending].map(async ([service, label]) => {
-            try {
-              const result = await request(service, {job});
-              pending.delete(service);
-              return result.message;
-            } catch (error) {
-              return label + '：' + error.message;
-            }
-          }));
-          progress.textContent = messages.join('\n');
-          button.textContent = pending.size ? '重试未完成的推送' : '已完成';
-        } catch (error) { progress.textContent = error.message; }
-        finally { button.disabled = !pending.size; }
+          const r = await fetch('/file',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job:file.job})});
+          if(!r.ok) throw Error('文件读取失败，请重试');
+          const a=document.createElement('a');
+          a.href=URL.createObjectURL(await r.blob()); a.download=file.name;
+          document.body.append(a); a.click(); a.remove();
+          setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+        } catch(err) {progress.textContent=err.message}
       };
-      card.append(title, meta, button, progress);
+      button.onclick = async () => {
+        const drive=document.querySelector('#drive');
+        const provider=drive.value;
+        const targets=[];
+        if(provider) targets.push(['dropbox',provider,drive.selectedOptions[0].text]);
+        if(document.querySelector('#wr').checked) targets.push(['weread','weread','微信读书']);
+        button.disabled=true;
+        progress.textContent=file?'正在处理…':'正在下载…';
+        try {
+          if(!file) file=await request('download',{id:book.id});
+          save.hidden=false;
+          if(!targets.length){progress.textContent='文件已准备好，请点保存到本设备';return}
+          const messages=await Promise.all(targets.map(async ([service,key,label])=>{
+            if(done.has(key)) return label+' 已完成';
+            try {
+              const result=await request(service,{job:file.job,provider});
+              done.add(key); return result.message;
+            } catch(err){return label+'：'+err.message}
+          }));
+          progress.textContent=messages.join('\n');
+        } catch(err){progress.textContent=err.message}
+        finally {button.disabled=false;if(file)button.textContent='按当前选择推送'}
+      };
+      card.append(title,meta,button,save,progress);
       results.append(card);
     }
   } catch (error) { status.textContent = error.message; }
